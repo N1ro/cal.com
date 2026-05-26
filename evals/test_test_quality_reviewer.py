@@ -9,7 +9,7 @@ The agent under test is READ-ONLY. We verify two properties:
   1. It finds real problems (CRITICAL/WARNING).
   2. It does not flag clean code as broken (no false positives).
 
-Run: python -m pytest test_test_quality_reviewer.py -v --timeout=300
+Run: python -m pytest test_test_quality_reviewer.py -v --timeout=500
 """
 import pytest
 

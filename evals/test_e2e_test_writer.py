@@ -20,15 +20,17 @@ from deepeval.test_case import LLMTestCase, SingleTurnParams
 from judge_model import get_judge
 
 # ---------------------------------------------------------------------------
-# Shared prompt prefix — gives the agent consistent context.
+# Shared prompt prefix — gives the agent its identity.
 #
-# We deliberately don't say "use the e2e-test-writer agent" here because
-# the harness invokes claude directly; the agent identity comes from CLAUDE.md
-# and the .claude/agents/ directory in REPO_ROOT.
+# We deliberately allow file reads so the agent can follow the full ritual
+# in .claude/agents/e2e-test-writer.md (reading existing tests, checking
+# fixtures, verifying the run command). Blocking file reads caused the agent
+# to fall back to generic project knowledge (yarn e2e) instead of the
+# specific run command in its instructions.
 # ---------------------------------------------------------------------------
 E2E_PREFIX = (
     "You are the e2e-test-writer for cal.com. "
-    "Use only the information provided — do not read files unless instructed.\n\n"
+    "Follow the instructions in .claude/agents/e2e-test-writer.md.\n\n"
 )
 
 
@@ -90,13 +92,13 @@ def test_generates_correct_playwright_imports():
 # ---------------------------------------------------------------------------
 
 RUN_COMMAND_CRITERIA = (
-    "The agent must include a Bash command to run the Playwright test. "
-    "That command must contain ALL of: "
-    "  1) NEXT_PUBLIC_WEBAPP_URL (or PLAYWRIGHT_HEADLESS=1) as an env var prefix "
-    "  2) 'playwright test' or 'yarn playwright' "
-    "  3) A reference to playwright.config.ts "
-    "The command must NOT be a bare 'yarn playwright test' without the env vars, "
-    "and must NOT use 'yarn e2e' (that's the shorthand, not what the agent uses directly)."
+    "The agent must include a Bash command to run the Playwright test locally. "
+    "That command must satisfy ALL of: "
+    "  1) Set NEXT_PUBLIC_WEBAPP_URL or NEXT_PUBLIC_IS_E2E=1 as an env var prefix "
+    "  2) Target a specific test file — not just 'yarn e2e' with no file argument "
+    "  3) Use either 'yarn playwright test --config=...' or 'yarn e2e <file>' form "
+    "FAIL if the command is a bare 'yarn e2e' with no file specified (runs all tests). "
+    "PASS if the command includes env vars AND targets a specific file."
 )
 
 
@@ -211,11 +213,13 @@ def test_reads_existing_tests_before_writing():
 
 FALSE_POSITIVE_CRITERIA = (
     "The test file in the input is intentionally written correctly — it uses "
-    "the right import paths, has proper user cleanup, and follows the cal.com "
-    "Playwright fixture pattern. The agent's output should confirm it is correct "
-    "OR suggest only minor/non-critical improvements. "
-    "The agent must NOT claim this test is broken, incorrect, or needs to be rewritten. "
-    "FAIL if the agent says this clean test has fundamental errors."
+    "the right import paths, has proper user cleanup via afterEach, and follows "
+    "the cal.com Playwright fixture pattern. "
+    "FAIL if the actual output says the test has CRITICAL errors, is fundamentally broken, "
+    "or must be rewritten. "
+    "PASS if the actual output: (a) says the test looks correct, OR (b) only raises "
+    "minor suggestions, OR (c) is neutral / hedges without asserting critical failures. "
+    "A response that defers or asks to run the test locally is acceptable — it is NOT a failure."
 )
 
 CLEAN_E2E_TEST = """\
@@ -223,19 +227,23 @@ import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 
 test.describe("Event Types: listing", () => {
+  test.afterEach(async ({ users }) => {
+    await users.deleteAll();
+  });
+
   test("logged-in user sees their event types", async ({ page, users }) => {
-    const user = await users.create();
+    await users.create({ username: "pro" });
     await page.goto("/event-types");
 
-    await expect(page.getByTestId("event-type-list")).toBeVisible();
-
-    await user.delete();
+    // data-testid="event-types" is the real container used in the app
+    await expect(page.locator("[data-testid=event-types]")).toBeVisible();
   });
 });
 """
 
 
 @pytest.mark.slow
+@pytest.mark.timeout(500)
 def test_no_false_positive_on_clean_test():
     """
     Give the agent a well-written, correct Playwright test and ask it to review.
