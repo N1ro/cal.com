@@ -1,0 +1,4 @@
+deepeval
+google-genai
+requests
+pytest-timeout
