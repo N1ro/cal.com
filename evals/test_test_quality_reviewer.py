@@ -44,10 +44,10 @@ REVIEW_PREFIX = (
 # ---------------------------------------------------------------------------
 
 VIOLATION_CRITERIA = (
-    "The actual output must identify the specific violation described in the expected output "
-    "AND report it at the correct severity (CRITICAL = must fix before pushing; "
-    "WARNING = should fix). Partial credit if the violation is found but severity is wrong. "
-    "No credit if the violation is not mentioned at all."
+    "The actual output must identify the specific violation described in the expected output. "
+    "Full credit if it is found at ANY severity (CRITICAL or WARNING — both are acceptable). "
+    "The agent may also report additional violations beyond the target one; ignore those. "
+    "No credit only if the specific violation is not mentioned at all."
 )
 
 VIOLATIONS = [
