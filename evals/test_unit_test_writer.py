@@ -12,7 +12,7 @@ import pytest
 from agent_harness import REPO_ROOT, run_agent
 from deepeval.metrics import GEval
 from deepeval.test_case import LLMTestCase, SingleTurnParams
-from judge_model import get_judge
+from judge_model import get_code_judge
 
 # ---------------------------------------------------------------------------
 # Shared prompt prefix
@@ -96,7 +96,7 @@ def test_generates_test_with_tz_utc():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -174,7 +174,7 @@ def test_uses_vi_mock_correctly():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -228,7 +228,7 @@ def test_respects_vitest_patterns():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(

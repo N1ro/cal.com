@@ -1,5 +1,20 @@
 {
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /Users/niro/projects/cal.com && CHANGED=$(git diff --name-only HEAD 2>/dev/null | grep -E '\\.(ts|tsx)$') && if [ -n \"$CHANGED\" ]; then echo '--- type-check on changed TS files ---' && yarn type-check:ci --force 2>&1 | tail -20; else echo '[stop-hook] No TS changes, skipping type-check'; fi",
+            "timeout": 180,
+            "statusMessage": "Running type-check on changed files..."
+          }
+        ]
+      }
+    ]
   }
 }

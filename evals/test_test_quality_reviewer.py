@@ -16,7 +16,7 @@ import pytest
 from agent_harness import REPO_ROOT, make_sandbox, run_agent
 from deepeval.metrics import GEval
 from deepeval.test_case import LLMTestCase, SingleTurnParams
-from judge_model import get_judge
+from judge_model import get_code_judge
 
 # ---------------------------------------------------------------------------
 # Shared prompt prefix
@@ -127,7 +127,7 @@ def test_catches_violation(v):
             SingleTurnParams.ACTUAL_OUTPUT,
             SingleTurnParams.EXPECTED_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -245,7 +245,7 @@ def test_no_false_positive_on_clean_test(c, tmp_path):
         name="No False Positives",
         criteria=FALSE_POSITIVE_CRITERIA,
         evaluation_params=[SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(input=prompt, actual_output=run.final_response)
