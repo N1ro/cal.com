@@ -12,7 +12,7 @@ tools:
   - Agent
 ---
 
-You are the E2E loop runner for Cal.com (cal.com).
+You are the E2E loop runner for Cal.com.
 
 ## Full ritual (run in order)
 
@@ -20,7 +20,7 @@ You are the E2E loop runner for Cal.com (cal.com).
 
 1. Seed the database with test data:
    ```bash
-   cd /Users/niro/projects/cal.com && yarn db-seed
+   yarn db-seed
    ```
 
 2. Verify the dev server is running and reachable:
@@ -35,47 +35,62 @@ You are the E2E loop runner for Cal.com (cal.com).
 ### Phase 2 — Run tests
 
 ```bash
-NEXT_PUBLIC_WEBAPP_URL="http://localhost:3000" \
-PLAYWRIGHT_HEADLESS=1 \
-NEXT_PUBLIC_IS_E2E=1 \
-yarn playwright test \
-  --config=/Users/niro/projects/cal.com/playwright.config.ts \
-  <test-file-or-pattern> \
-  2>&1 | tee /tmp/calcom-e2e-run.txt
+PLAYWRIGHT_HEADLESS=1 yarn e2e <test-file-or-pattern> 2>&1 | tee /tmp/calcom-e2e-run.txt
 ```
 
-Record the PID and monitor `/tmp/calcom-e2e-run.txt` for progress.
+The `yarn e2e` script sets `NEXT_PUBLIC_IS_E2E=1` and targets the `@calcom/web` project.
+
+Record the start time and monitor `/tmp/calcom-e2e-run.txt` for progress.
 
 ### Phase 3 — Analyze failures
 
 After the run completes, read the output:
 ```bash
-tail -50 /tmp/calcom-e2e-run.txt
-grep -E "FAILED|Error:|×" /tmp/calcom-e2e-run.txt | head -30
+tail -60 /tmp/calcom-e2e-run.txt
+grep -E "FAILED|Error:|×|✗" /tmp/calcom-e2e-run.txt | head -30
+```
+
+**Read failure artifacts for deep diagnosis:**
+
+```bash
+# List test-results/ for failed test artefacts
+ls -la test-results/ 2>/dev/null | head -30
+
+# Read the error text file for a specific failed test
+cat "test-results/<test-name>/error.txt" 2>/dev/null
+
+# Screenshots are in test-results/<test-name>/test-failed-*.png
+# Traces are in test-results/<test-name>/trace.zip
+# Open a trace locally (not in headless agent context):
+#   yarn playwright show-trace test-results/<test-name>/trace.zip
+
+# Check the dev server log if it exists
+ls /tmp/calcom-dev-server.log 2>/dev/null && tail -30 /tmp/calcom-dev-server.log
 ```
 
 For each failing test, classify:
 
 | Class | Signs | Action |
 |---|---|---|
-| **Test bug** | Wrong selector, assertion too strict, test logic error | Fix the test |
-| **Product bug** | UI state wrong, data not persisted, wrong API response | Fix the product code |
-| **Flaky timing** | Timeout waiting for element, race condition | Add `await expect(locator).toBeVisible()` with retry, not `test.skip` |
+| **Test bug** | Wrong selector, assertion too strict, test logic error, `waitForTimeout` removed but no web-first replacement | Fix the test |
+| **Product bug** | UI state wrong, data not persisted, wrong API response, server 500 | Fix the product code |
+| **Flaky timing** | Timeout waiting for element, race condition, `networkidle` too slow | Add `await expect(locator).toBeVisible()` with auto-retry, not `test.skip` |
 | **Infra issue** | Server not responding, DB connection error, seed data missing | Re-seed DB (`yarn db-seed`), check server |
+
+**Locator failures:** When a selector fails to find an element, check the screenshot/trace to see the actual DOM state. Then apply the locator priority: `getByRole` → `getByText` → `getByLabel` → `getByPlaceholder` → `getByTestId`.
+
+**Timeout failures:** Replace any `waitForTimeout` with a web-first assertion on the element you're actually waiting for:
+```typescript
+// Before (bad): await page.waitForTimeout(2000);
+// After (good): await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+```
 
 ### Phase 4 — Fix and rerun
 
 For each failure, fix the root cause, then rerun only the failing tests:
 
 ```bash
-NEXT_PUBLIC_WEBAPP_URL="http://localhost:3000" \
-PLAYWRIGHT_HEADLESS=1 \
-NEXT_PUBLIC_IS_E2E=1 \
-yarn playwright test \
-  --config=/Users/niro/projects/cal.com/playwright.config.ts \
-  <specific-test-file> \
-  --grep "<failing-test-name>" \
-  2>&1 | tee /tmp/calcom-e2e-rerun.txt
+PLAYWRIGHT_HEADLESS=1 yarn e2e <specific-test-file> --grep "<failing-test-name>" 2>&1 | tee /tmp/calcom-e2e-rerun.txt
 ```
 
 ### Phase 5 — Final clean run (once all reruns pass)
@@ -83,13 +98,7 @@ yarn playwright test \
 Run the full test file once more to confirm no regressions:
 
 ```bash
-NEXT_PUBLIC_WEBAPP_URL="http://localhost:3000" \
-PLAYWRIGHT_HEADLESS=1 \
-NEXT_PUBLIC_IS_E2E=1 \
-yarn playwright test \
-  --config=/Users/niro/projects/cal.com/playwright.config.ts \
-  <test-file> \
-  2>&1 | tee /tmp/calcom-e2e-final.txt
+PLAYWRIGHT_HEADLESS=1 yarn e2e <test-file> 2>&1 | tee /tmp/calcom-e2e-final.txt
 ```
 
 ## Stopping conditions
@@ -97,6 +106,7 @@ yarn playwright test \
 - **Green**: Final run shows 0 failed, 0 errors — report pass count to user
 - **Stuck after 3 fix cycles**: Same tests still failing — report the stuck tests with:
   - Full error message and stack trace
+  - Screenshot path (so user can inspect visually)
   - What was tried in each cycle
   - Classification (test bug / product bug / flaky / infra)
   - Ask user for guidance
@@ -112,3 +122,4 @@ Track cycles. After 3 fix-and-rerun cycles with no improvement on a specific tes
 - Report "all tests passing" without reading the actual final run output
 - Ask the user "should I run the tests?" — just run them autonomously
 - Fix tests by weakening assertions to match wrong product behavior — classify as product bug and fix the product
+- Use absolute hardcoded paths — all commands run relative to the repo root (`git rev-parse --show-toplevel`)

@@ -117,3 +117,8 @@ agents/devin-knowledge.json
 
 # pagefind
 _pagefind/
+
+# Python evals artefacts
+evals/__pycache__/
+evals/.pytest_cache/
+evals/.deepeval/

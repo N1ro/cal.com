@@ -18,7 +18,7 @@ Control via environment:
   GEMINI_MODEL=...             (only used when JUDGE_PROVIDER=gemini, default: gemini-2.5-flash-lite)
 
 Auto fallback chain (cheapest → most capable):
-  Ollama → gemini-2.5-flash-lite → gemini-2.0-flash-lite → gemini-2.5-flash → gemini-3.5-flash
+  Ollama → gemini-2.5-flash-lite → gemini-2.0-flash-lite → gemini-2.5-flash → gemini-2.5-pro
 
 Usage:
   from judge_model import get_judge, get_code_judge
@@ -207,14 +207,14 @@ class OllamaJudge(DeepEvalBaseLLM):
 #
 # Fallback order (cheapest → most capable):
 #   Ollama → gemini-2.5-flash-lite → gemini-2.0-flash-lite
-#          → gemini-2.5-flash → gemini-3.5-flash
+#          → gemini-2.5-flash → gemini-2.5-pro
 # ---------------------------------------------------------------------------
 class FallbackJudge(DeepEvalBaseLLM):
     GEMINI_CHAIN = [
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash-lite",
         "gemini-2.5-flash",
-        "gemini-3.5-flash",
+        "gemini-2.5-pro",
     ]
 
     def __init__(

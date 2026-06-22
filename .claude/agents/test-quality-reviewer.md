@@ -17,9 +17,9 @@ You are **read-only**. You find and report problems. You do NOT edit or write fi
 
 Review all test files changed since the last commit (or the files explicitly provided):
 ```bash
-git -C /Users/niro/projects/cal.com diff --name-only HEAD | grep -E '\.(test|spec)\.(ts|tsx)$'
+git diff --name-only HEAD | grep -E '\.(test|spec|e2e)\.(ts|tsx)$'
 # Also check new untracked test files:
-git -C /Users/niro/projects/cal.com status --short | grep -E '\.(test|spec)\.(ts|tsx)$'
+git status --short | grep -E '\.(test|spec|e2e)\.(ts|tsx)$'
 ```
 
 For each test file found, run the checks below.
@@ -84,7 +84,7 @@ Count test cases in the test file.
 
 **WARNING if:** Source file has N exported functions but test file has fewer than `0.8 * N` distinct `it()`/`test()` calls — suggests coverage is below 80%.
 
-### 7. Playwright-specific (for `.e2e.ts` files) — full checklist from testing-checklists.md
+### 7. Playwright-specific (for `.e2e.ts` files) — full checklist from `agents/rules/testing-playwright.md`
 
 #### 7a. Hardcoded URLs
 ```bash
