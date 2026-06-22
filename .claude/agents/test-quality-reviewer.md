@@ -17,9 +17,9 @@ You are **read-only**. You find and report problems. You do NOT edit or write fi
 
 Review all test files changed since the last commit (or the files explicitly provided):
 ```bash
-git -C /Users/niro/projects/cal.com diff --name-only HEAD | grep -E '\.(test|spec)\.(ts|tsx)$'
+git diff --name-only HEAD | grep -E '\.(test|spec|e2e)\.(ts|tsx)$'
 # Also check new untracked test files:
-git -C /Users/niro/projects/cal.com status --short | grep -E '\.(test|spec)\.(ts|tsx)$'
+git status --short | grep -E '\.(test|spec|e2e)\.(ts|tsx)$'
 ```
 
 For each test file found, run the checks below.
@@ -84,16 +84,63 @@ Count test cases in the test file.
 
 **WARNING if:** Source file has N exported functions but test file has fewer than `0.8 * N` distinct `it()`/`test()` calls — suggests coverage is below 80%.
 
-### 7. Playwright-specific (for `.e2e.ts` files)
+### 7. Playwright-specific (for `.e2e.ts` files) — full checklist from `agents/rules/testing-playwright.md`
 
+#### 7a. Hardcoded URLs
 ```bash
-grep -n "test\.skip\|\.skip(" <file>
 grep -n "http://localhost" <file>
-grep -n "users\.create\|user\.delete" <file>
 ```
+**CRITICAL if:** Any assertion hardcodes `http://localhost:3000` — breaks in different environments.
 
-**CRITICAL if:** An E2E test hardcodes `http://localhost:3000` in assertions — breaks in different environments.
-**WARNING if:** `users.create()` is called but no corresponding `user.delete()` cleanup is found — leaks test data.
+#### 7b. Hard sleeps
+```bash
+grep -n "waitForTimeout" <file>
+```
+**CRITICAL if:** Any `page.waitForTimeout()` call — always a hard sleep, always wrong.
+
+#### 7c. Locator strategy (priority order)
+```bash
+grep -n "\.locator('text=\|\.locator(\"text=\|page\.locator('[^']*nth-child\|\.xpath(\|\$x(" <file>
+```
+**CRITICAL if:** Uses `page.locator('text=...')` instead of `getByText()`.
+**CRITICAL if:** Uses raw CSS nth-child selectors or XPath when ARIA-based locators could work.
+**WARNING if:** Uses `getByTestId()` when `getByRole()` or `getByLabel()` would work (check for a `data-testid` alongside a role).
+
+#### 7d. Web-first assertions
+```bash
+grep -n "isVisible()\|isEnabled()\|isChecked()\|isHidden()" <file> | grep "expect(await"
+```
+**CRITICAL if:** Uses `expect(await locator.isVisible()).toBe(true)` — synchronous evaluation bypasses auto-retry, causing flaky tests. Must be `await expect(locator).toBeVisible()`.
+
+#### 7e. Test isolation — user cleanup
+```bash
+grep -n "users\.create\|users\.deleteAll\|user\.delete" <file>
+grep -n "afterEach\|afterAll" <file>
+```
+**CRITICAL if:** `users.create()` is called but no `users.deleteAll()` in `afterEach` — leaks test data across runs.
+**WARNING if:** `user.delete()` is inside the test body (not `afterEach`) — cleanup won't run if the test fails.
+
+#### 7f. Import correctness
+```bash
+grep -n "from '@playwright/test'" <file> | grep "import.*test"
+grep -n "from './lib/fixtures'\|from \"./lib/fixtures\"" <file>
+```
+**CRITICAL if:** `test` is imported directly from `@playwright/test` instead of `./lib/fixtures` — bypasses cal.com's custom fixture setup, breaking user creation and cleanup.
+
+#### 7g. test.step usage for complex tests
+```bash
+# Count lines in the test body — if > 20 lines with no test.step, flag it
+grep -c "test\.step" <file>
+```
+**INFO if:** A test body has more than 20 lines but uses no `test.step()` — steps improve trace readability.
+
+#### 7h. Skipped tests
+```bash
+grep -n "test\.skip\|it\.skip\|describe\.skip\|test\.only\|it\.only" <file>
+```
+**CRITICAL if:** Any `test.skip()`/`it.skip()` has no comment explaining why and no issue reference.
+**CRITICAL if:** Any `test.only()` or `it.only()` exists — blocks the full suite in CI.
+**WARNING if:** Any `test.skip()` has a reason comment but no issue reference.
 
 ## Output format
 

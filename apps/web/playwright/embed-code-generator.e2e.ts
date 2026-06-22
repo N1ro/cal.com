@@ -33,7 +33,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "inline");
+        await chooseEmbedType(page, "inline");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -54,8 +54,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "inline",
           calLink: `${pro.username}/multiple-duration`,
@@ -71,7 +69,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "floating-popup");
+        await chooseEmbedType(page, "floating-popup");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -91,8 +89,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "floating-popup",
           calLink: `${pro.username}/multiple-duration`,
@@ -108,7 +104,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "element-click");
+        await chooseEmbedType(page, "element-click");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -128,8 +124,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "element-click",
           calLink: `${pro.username}/multiple-duration`,
@@ -153,7 +147,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage,
         });
 
-        chooseEmbedType(page, "inline");
+        await chooseEmbedType(page, "inline");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -167,8 +161,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "inline",
           calLink: decodeURIComponent(embedUrl),
@@ -201,7 +193,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "inline");
+        await chooseEmbedType(page, "inline");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -223,8 +215,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "inline",
           calLink: `${user.username}/multiple-duration`,
@@ -241,7 +231,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "floating-popup");
+        await chooseEmbedType(page, "floating-popup");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -261,8 +251,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "floating-popup",
           calLink: `${user.username}/multiple-duration`,
@@ -278,7 +266,7 @@ test.describe("Embed Code Generator Tests", () => {
           basePage: "/event-types",
         });
 
-        chooseEmbedType(page, "element-click");
+        await chooseEmbedType(page, "element-click");
 
         await expectToBeNavigatingToEmbedCodeAndPreviewDialog(page, {
           embedUrl,
@@ -298,8 +286,6 @@ test.describe("Embed Code Generator Tests", () => {
           orgSlug: null,
         });
 
-        // To prevent early timeouts
-        await page.waitForTimeout(1000);
         await expectToContainValidPreviewIframe(page, {
           embedType: "element-click",
           calLink: `${user.username}/multiple-duration`,
@@ -310,20 +296,20 @@ test.describe("Embed Code Generator Tests", () => {
 });
 
 type EmbedType = "inline" | "floating-popup" | "element-click";
-function chooseEmbedType(page: Page, embedType: EmbedType) {
-  page.locator(`[data-testid=${embedType}]`).click();
+async function chooseEmbedType(page: Page, embedType: EmbedType) {
+  await page.locator(`[data-testid=${embedType}]`).click();
 }
 
 async function goToReactCodeTab(page: Page) {
-  // To prevent early timeo
-  await page.waitForTimeout(1000);
-  await page.locator("[data-testid=horizontal-tab-react]").click();
+  const reactTab = page.locator("[data-testid=horizontal-tab-react]");
+  await expect(reactTab).toBeVisible();
+  await reactTab.click();
 }
 
 async function clickEmbedButton(page: Page) {
   const embedButton = page.locator("[data-testid=embed]");
   const embedUrl = await embedButton.getAttribute("data-test-embed-url");
-  embedButton.click();
+  await embedButton.click();
 
   return embedUrl!;
 }
@@ -488,7 +474,10 @@ async function expectToContainValidPreviewIframe(
   { embedType, calLink, bookerUrl }: { embedType: EmbedType; calLink: string; bookerUrl?: string }
 ) {
   bookerUrl = bookerUrl || `${WEBAPP_URL}`;
-  expect(await page.locator("[data-testid=embed-preview]").getAttribute("src")).toContain(
-    `/preview.html?embedType=${embedType}&calLink=${calLink}&embedLibUrl=${EMBED_LIB_URL}&bookerUrl=${bookerUrl}`
-  );
+  const expectedSrc = `/preview.html?embedType=${embedType}&calLink=${calLink}&embedLibUrl=${EMBED_LIB_URL}&bookerUrl=${bookerUrl}`;
+  const embedPreview = page.locator("[data-testid=embed-preview]");
+  // Auto-retries until the iframe src is set — replaces all surrounding waitForTimeout(1000) calls
+  await expect(embedPreview).toHaveAttribute("src", /preview\.html/);
+  const src = await embedPreview.getAttribute("src");
+  expect(src).toContain(expectedSrc);
 }

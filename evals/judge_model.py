@@ -1,22 +1,32 @@
 """
 Provider-selectable LLM judge for DeepEval metrics.
 
+Two judge types are exposed:
+  get_judge()        — general judge (qwen3:14b / Gemini) for prose, tone, safety evals
+  get_code_judge()   — code-specialist judge (qwen2.5-coder / Gemini) for TypeScript,
+                       Playwright patterns, locator strategy, import correctness
+
 Control via environment:
   JUDGE_PROVIDER=auto          (default) — Ollama first, then Gemini cheapest-to-capable
   JUDGE_PROVIDER=ollama        — Ollama only (fails if Ollama is down)
   JUDGE_PROVIDER=gemini        — Gemini only (requires GOOGLE_API_KEY)
 
-  OLLAMA_MODEL=qwen3:14b       (default) — override Ollama model
+  OLLAMA_MODEL=qwen3:14b           (default for get_judge())
+  OLLAMA_CODE_MODEL=qwen2.5-coder:32b  (default for get_code_judge())
   OLLAMA_BASE_URL=http://localhost:11434 (optional)
 
   GEMINI_MODEL=...             (only used when JUDGE_PROVIDER=gemini, default: gemini-2.5-flash-lite)
 
 Auto fallback chain (cheapest → most capable):
-  Ollama/qwen3:14b → gemini-2.5-flash-lite → gemini-2.0-flash-lite
-                   → gemini-2.5-flash → gemini-3.5-flash
+  Ollama → gemini-2.5-flash-lite → gemini-2.0-flash-lite → gemini-2.5-flash → gemini-2.5-pro
 
 Usage:
-  from judge_model import get_judge
+  from judge_model import get_judge, get_code_judge
+
+  # For Playwright/TypeScript code quality evals:
+  metric = GEval(..., model=get_code_judge())
+
+  # For prose, tone, safety evals:
   metric = GEval(..., model=get_judge())
 
 Run the full suite (auto mode — free when Ollama is up):
@@ -197,25 +207,26 @@ class OllamaJudge(DeepEvalBaseLLM):
 #
 # Fallback order (cheapest → most capable):
 #   Ollama → gemini-2.5-flash-lite → gemini-2.0-flash-lite
-#          → gemini-2.5-flash → gemini-3.5-flash
+#          → gemini-2.5-flash → gemini-2.5-pro
 # ---------------------------------------------------------------------------
 class FallbackJudge(DeepEvalBaseLLM):
     GEMINI_CHAIN = [
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash-lite",
         "gemini-2.5-flash",
-        "gemini-3.5-flash",
+        "gemini-2.5-pro",
     ]
 
     def __init__(
         self,
         ollama_model: str = "qwen3:14b",
         ollama_url: str = "http://localhost:11434",
+        judge_name: str = "fallback-judge",
     ):
         self._ollama_model = ollama_model
         self._ollama_url = ollama_url.rstrip("/")
         self._api_key = os.getenv("GOOGLE_API_KEY", "")
-        super().__init__("fallback-judge")
+        super().__init__(judge_name)
 
     def load_model(self):
         return None  # no single client; providers are instantiated on demand
@@ -286,9 +297,9 @@ class FallbackJudge(DeepEvalBaseLLM):
 # implementations selected at runtime from an environment variable.
 # ---------------------------------------------------------------------------
 def get_judge() -> DeepEvalBaseLLM:
+    """General-purpose judge — qwen3:14b for prose, tone, safety, screenshot evals."""
     provider = os.getenv("JUDGE_PROVIDER", "auto").lower()
     if provider == "gemini":
-        # Override model with GEMINI_MODEL; default to cheapest
         return GeminiJudge(model_name=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"))
     if provider == "ollama":
         return OllamaJudge(
@@ -299,5 +310,28 @@ def get_judge() -> DeepEvalBaseLLM:
     return FallbackJudge(
         ollama_model=os.getenv("OLLAMA_MODEL", "qwen3:14b"),
         ollama_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        judge_name="general-judge(qwen3:14b)",
+    )
+
+
+def get_code_judge() -> DeepEvalBaseLLM:
+    """Code-specialist judge — qwen2.5-coder for TypeScript, Playwright, locator strategy evals.
+
+    Falls back to the general judge chain if qwen2.5-coder is unavailable.
+    Override with OLLAMA_CODE_MODEL env var.
+    """
+    provider = os.getenv("JUDGE_PROVIDER", "auto").lower()
+    if provider == "gemini":
+        return GeminiJudge(model_name=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"))
+    if provider == "ollama":
+        return OllamaJudge(
+            model_name=os.getenv("OLLAMA_CODE_MODEL", "qwen2.5-coder:32b"),
+            base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        )
+    # "auto": try qwen2.5-coder:32b first, fall back to qwen3:14b then Gemini chain
+    return FallbackJudge(
+        ollama_model=os.getenv("OLLAMA_CODE_MODEL", "qwen2.5-coder:32b"),
+        ollama_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        judge_name="code-judge(qwen2.5-coder:32b)",
     )
 # endregion

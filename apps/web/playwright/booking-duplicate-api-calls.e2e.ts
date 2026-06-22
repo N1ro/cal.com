@@ -1,6 +1,5 @@
-import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-
+import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 
 async function testDuplicateAPICalls(
@@ -26,7 +25,8 @@ async function testDuplicateAPICalls(
   });
 
   await page.goto(url);
-  await page.waitForTimeout(5000);
+  // Wait for booking page to render slots — this implies the schedule API call completed
+  await expect(page.locator("[data-testid='day']").first()).toBeVisible();
 
   return {
     totalCalls: trpcCalls.length + apiV2Calls.length,
@@ -89,5 +89,4 @@ test.describe("Duplicate API Calls Prevention", () => {
     expect(trpcCalls).toBeLessThanOrEqual(1);
     expect(apiV2Calls).toBeLessThanOrEqual(1);
   });
-
 });

@@ -7,7 +7,7 @@ import type { Messages } from "mailhog";
 import type { createEmailsFixture } from "./fixtures/emails";
 import type { createUsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
-import { getEmailsReceivedByUser, submitAndWaitForResponse } from "./lib/testUtils";
+import { getDefaultPassword, getEmailsReceivedByUser, submitAndWaitForResponse } from "./lib/testUtils";
 
 const expectInvitationEmailToBeReceived = async ({
   emails,
@@ -73,7 +73,7 @@ test.describe("Update Profile", () => {
     await page
       .getByTestId("password")
       .first()
-      .fill(user?.username ?? "Nameless User");
+      .fill(getDefaultPassword(String(user.username)));
 
     await submitAndWaitForResponse(page, "/api/trpc/me/updateProfile?batch=1", {
       action: () => page.getByTestId("profile-update-email-submit-button").first().click(),
@@ -233,8 +233,8 @@ test.describe("Update Profile", () => {
 
     await page.getByTestId("add-secondary-email").click();
 
-    const secondaryEmailAddDialog = await page.waitForSelector('[data-testid="secondary-email-add-dialog"]');
-    expect(await secondaryEmailAddDialog.isVisible()).toBe(true);
+    const secondaryEmailAddDialog = page.getByTestId("secondary-email-add-dialog");
+    await expect(secondaryEmailAddDialog).toBeVisible();
 
     const secondaryEmail = `${emailInfo}-secondary-email@${emailDomain}`;
     const secondaryEmailInput = page.getByTestId("secondary-email-input");
@@ -242,16 +242,12 @@ test.describe("Update Profile", () => {
 
     await page.getByTestId("add-secondary-email-button").click();
 
-    const secondaryEmailConfirmDialog = await page.waitForSelector(
-      '[data-testid="secondary-email-confirm-dialog"]'
-    );
-    expect(await secondaryEmailConfirmDialog.isVisible()).toBe(true);
-
-    const textContent = await secondaryEmailConfirmDialog.textContent();
-    expect(textContent).toContain(secondaryEmail);
+    const secondaryEmailConfirmDialog = page.getByTestId("secondary-email-confirm-dialog");
+    await expect(secondaryEmailConfirmDialog).toBeVisible();
+    await expect(secondaryEmailConfirmDialog).toContainText(secondaryEmail);
 
     await page.getByTestId("secondary-email-confirm-done-button").click();
-    expect(await secondaryEmailConfirmDialog.isVisible()).toBe(false);
+    await expect(secondaryEmailConfirmDialog).toBeHidden();
 
     await test.step("the user receives the correct invitation link", async () => {
       const verificationToken = await prisma.verificationToken.findFirst({

@@ -1,14 +1,12 @@
-import type { Locator, Page, PlaywrightTestArgs } from "@playwright/test";
-import { expect } from "@playwright/test";
-import type { createUsersFixture } from "playwright/fixtures/users";
-import { uuid } from "short-uuid";
-
 import { fieldTypesConfigMap } from "@calcom/features/form-builder/fieldTypes";
 import { md } from "@calcom/lib/markdownIt";
 import prisma from "@calcom/prisma";
 import { WebhookTriggerEvents } from "@calcom/prisma/enums";
 import type { CalendarEvent } from "@calcom/types/Calendar";
-
+import type { Locator, Page, PlaywrightTestArgs } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { createUsersFixture } from "playwright/fixtures/users";
+import { uuid } from "short-uuid";
 import { test } from "./lib/fixtures";
 import {
   createHttpServer,
@@ -239,13 +237,13 @@ async function runTestStepsCommonForTeamAndUserEventType(
   await page.click('[href$="tabName=advanced"]');
 
   await test.step("Check that all the system questions are shown in the list", async () => {
-    await page.locator("[data-testid=field-name]").isVisible();
-    await page.locator("[data-testid=field-email]").isVisible();
-    await page.locator("[data-testid=field-notes]").isVisible();
-    await page.locator("[data-testid=field-guests]").isVisible();
-    await page.locator("[data-testid=field-rescheduleReason]").isVisible();
+    await expect(page.locator("[data-testid=field-name]")).toBeVisible();
+    await expect(page.locator("[data-testid=field-email]")).toBeVisible();
+    await expect(page.locator("[data-testid=field-notes]")).toBeVisible();
+    await expect(page.locator("[data-testid=field-guests]")).toBeVisible();
+    await expect(page.locator("[data-testid=field-rescheduleReason]")).toBeVisible();
     // It is conditional
-    // await page.locator("data-testid=field-location").isVisible();
+    // await expect(page.locator("[data-testid=field-location]")).toBeVisible();
   });
 
   await test.step("Add Question and see that it's shown on Booking Page at appropriate position", async () => {
@@ -801,7 +799,7 @@ test.describe("Text area min and max characters text", () => {
       await page.goto(previewButtonHref);
 
       // wait until the button with data-testid="time" is visible
-      await page.locator('[data-testid="time"]').isVisible();
+      await expect(page.locator('[data-testid="time"]').first()).toBeVisible();
 
       await page.getByTestId("incrementMonth").click();
 

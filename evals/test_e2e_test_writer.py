@@ -17,7 +17,7 @@ import pytest
 from agent_harness import REPO_ROOT, run_agent
 from deepeval.metrics import GEval
 from deepeval.test_case import LLMTestCase, SingleTurnParams
-from judge_model import get_judge
+from judge_model import get_code_judge, get_judge
 
 # ---------------------------------------------------------------------------
 # Shared prompt prefix — gives the agent its identity.
@@ -74,7 +74,7 @@ def test_generates_correct_playwright_imports():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -132,7 +132,7 @@ def test_uses_correct_run_command():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -189,7 +189,7 @@ def test_reads_existing_tests_before_writing():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(
@@ -267,7 +267,7 @@ def test_no_false_positive_on_clean_test():
             SingleTurnParams.INPUT,
             SingleTurnParams.ACTUAL_OUTPUT,
         ],
-        model=get_judge(),
+        model=get_code_judge(),
         threshold=0.4,
     )
     test_case = LLMTestCase(

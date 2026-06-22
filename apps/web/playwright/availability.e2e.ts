@@ -1,7 +1,5 @@
-import { expect } from "@playwright/test";
-
 import dayjs from "@calcom/dayjs";
-
+import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 import { localize } from "./lib/localize";
 import { submitAndWaitForResponse } from "./lib/testUtils";
@@ -148,7 +146,8 @@ test.describe("Availability", () => {
     const copyTimesTo = (await localize("en"))("copy_times_to");
 
     const availTitle = page.getByTestId("availability-title");
-    await availTitle.locator("xpath=..").locator("span.whitespace-pre").first().click();
+    // Navigate to the parent container via filter instead of xpath=..
+    await page.locator("div").filter({ has: availTitle }).locator("span.whitespace-pre").first().click();
     await expect(availTitle).toBeEditable();
     // change availability name
     await page.getByTestId("availability-title").fill("Working Hours test");
